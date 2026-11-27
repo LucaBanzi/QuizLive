@@ -64,6 +64,7 @@ public sealed class QuizHub(GameEngine engine, ConnectionTracker tracker) : Hub<
     [Authorize(Roles = "admin")] public Task<AdminStateDto> OpenAnswers() => engine.TransitionAsync(AdminAction.OpenAnswers);
     [Authorize(Roles = "admin")] public Task<AdminStateDto> CloseAnswers() => engine.TransitionAsync(AdminAction.CloseAnswers);
     [Authorize(Roles = "admin")] public Task<AdminStateDto> RevealAnswer() => engine.TransitionAsync(AdminAction.RevealAnswer);
+    [Authorize(Roles = "admin")] public Task<AdminStateDto> ShowCorrectTables() => engine.TransitionAsync(AdminAction.ShowCorrectTables);
     [Authorize(Roles = "admin")] public Task<AdminStateDto> ShowLeaderboard() => engine.TransitionAsync(AdminAction.ShowLeaderboard);
     [Authorize(Roles = "admin")] public Task<AdminStateDto> FinishQuiz() => engine.TransitionAsync(AdminAction.FinishQuiz);
     [Authorize(Roles = "admin")] public Task<AdminStateDto> GoToQuestion(Guid questionId) => engine.TransitionAsync(AdminAction.GoToQuestion, questionId);

@@ -14,6 +14,10 @@ public class StateMachineTests
     [InlineData(GamePhase.AnswersOpen, AdminAction.CloseAnswers, GamePhase.AnswersClosed)]
     [InlineData(GamePhase.AnswersOpen, AdminAction.RevealAnswer, GamePhase.AnswerRevealed)]
     [InlineData(GamePhase.AnswersClosed, AdminAction.RevealAnswer, GamePhase.AnswerRevealed)]
+    [InlineData(GamePhase.AnswerRevealed, AdminAction.ShowCorrectTables, GamePhase.CorrectTables)]
+    [InlineData(GamePhase.CorrectTables, AdminAction.ShowLeaderboard, GamePhase.Leaderboard)]
+    [InlineData(GamePhase.CorrectTables, AdminAction.NextQuestion, GamePhase.Ready)]
+    [InlineData(GamePhase.CorrectTables, AdminAction.FinishQuiz, GamePhase.Finished)]
     [InlineData(GamePhase.Lobby, AdminAction.ShowLeaderboard, GamePhase.Leaderboard)]
     [InlineData(GamePhase.AnswerRevealed, AdminAction.ShowLeaderboard, GamePhase.Leaderboard)]
     [InlineData(GamePhase.Finished, AdminAction.ShowLeaderboard, GamePhase.Finished)]
@@ -31,6 +35,12 @@ public class StateMachineTests
     [InlineData(GamePhase.AnswersClosed, AdminAction.CloseAnswers)]
     [InlineData(GamePhase.AnswerRevealed, AdminAction.RevealAnswer)]
     [InlineData(GamePhase.Leaderboard, AdminAction.ShowLeaderboard)]
+    [InlineData(GamePhase.Lobby, AdminAction.ShowCorrectTables)]
+    [InlineData(GamePhase.AnswersOpen, AdminAction.ShowCorrectTables)]       // prima del reveal i punti non sono assegnati
+    [InlineData(GamePhase.AnswersClosed, AdminAction.ShowCorrectTables)]
+    [InlineData(GamePhase.CorrectTables, AdminAction.ShowCorrectTables)]     // doppio click
+    [InlineData(GamePhase.Leaderboard, AdminAction.ShowCorrectTables)]
+    [InlineData(GamePhase.CorrectTables, AdminAction.RevealAnswer)]
     [InlineData(GamePhase.Finished, AdminAction.FinishQuiz)]
     [InlineData(GamePhase.Finished, AdminAction.NextQuestion)]
     public void Rejected_transitions(GamePhase from, AdminAction action)
@@ -41,7 +51,8 @@ public class StateMachineTests
     {
         var phase = GamePhase.Lobby;
         foreach (var a in new[] { AdminAction.NextQuestion, AdminAction.ShowQuestion, AdminAction.OpenAnswers,
-                     AdminAction.CloseAnswers, AdminAction.RevealAnswer, AdminAction.ShowLeaderboard, AdminAction.NextQuestion })
+                     AdminAction.CloseAnswers, AdminAction.RevealAnswer, AdminAction.ShowCorrectTables,
+                     AdminAction.ShowLeaderboard, AdminAction.NextQuestion })
             phase = StateMachine.Next(phase, a) ?? throw new Exception($"{a} rifiutata da {phase}");
         Assert.Equal(GamePhase.Ready, phase);
     }

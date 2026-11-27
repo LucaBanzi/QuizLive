@@ -8,18 +8,19 @@ import TeamTable from '../../components/TeamTable';
 import MediaView from '../../components/MediaView';
 
 const STEPS: { method: string; label: string; from: GamePhase[] }[] = [
-  { method: 'NextQuestion', label: 'Prossima domanda', from: ['Lobby', 'AnswerRevealed', 'Leaderboard'] },
+  { method: 'NextQuestion', label: 'Prossima domanda', from: ['Lobby', 'AnswerRevealed', 'CorrectTables', 'Leaderboard'] },
   { method: 'ShowQuestion', label: 'Mostra domanda', from: ['Ready'] },
   { method: 'OpenAnswers', label: 'Rileva risposte', from: ['QuestionShown'] },
   { method: 'CloseAnswers', label: 'Chiudi risposte', from: ['AnswersOpen'] },
-  { method: 'RevealAnswer', label: 'Mostra risposta corretta', from: ['AnswersOpen', 'AnswersClosed'] },
-  { method: 'ShowLeaderboard', label: 'Mostra classifica', from: ['Lobby', 'AnswerRevealed', 'Finished'] },
+  { method: 'RevealAnswer', label: 'Risposta corretta', from: ['AnswersOpen', 'AnswersClosed'] },
+  { method: 'ShowCorrectTables', label: 'Mostra corretti', from: ['AnswerRevealed'] },
+  { method: 'ShowLeaderboard', label: 'Classifica', from: ['Lobby', 'AnswerRevealed', 'CorrectTables', 'Finished'] },
 ];
 
 const PHASE_LABEL: Record<GamePhase, string> = {
   Lobby: 'Lobby — iscrizioni aperte', Ready: 'Domanda pronta', QuestionShown: 'Domanda mostrata',
   AnswersOpen: 'Risposte aperte', AnswersClosed: 'Risposte chiuse', AnswerRevealed: 'Risposta mostrata',
-  Leaderboard: 'Classifica', Finished: 'Serata conclusa',
+  CorrectTables: 'Tavoli con risposta corretta', Leaderboard: 'Classifica', Finished: 'Serata conclusa',
 };
 
 export default function DashboardPage() {

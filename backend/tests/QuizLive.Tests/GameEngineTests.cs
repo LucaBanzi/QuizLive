@@ -252,4 +252,62 @@ public class GameEngineTests
         Assert.Empty(state.Teams);
         Assert.Contains(f.Bc.Invalidated, x => x.Team == t.TeamId && x.Reason == "RESET");
     }
+
+    [Fact]
+    public async Task CorrectTables_phase_lists_only_correct_tables_and_leaves_scores_untouched()
+    {
+        var f = await Fixture.CreateAsync();
+        var win = await f.Register("Vincitori", 7);
+        var lose = await f.Register("Perdenti", 2);
+        var silent = await f.Register("Silenziosi", 1);
+        await f.OpenFirstQuestion();
+        var qid = f.QuestionIds[0];
+        await f.Engine.SubmitAnswerAsync(win.TeamId, new(qid, 'B', "a"));     // corretta (B)
+        await f.Engine.SubmitAnswerAsync(lose.TeamId, new(qid, 'C', "b"));    // errata
+        // "Silenziosi" non risponde
+
+        // non raggiungibile prima del reveal
+        Assert.Equal("INVALID_TRANSITION", await ErrorOf(() => f.Engine.TransitionAsync(AdminAction.ShowCorrectTables)));
+
+        var revealed = await f.Engine.TransitionAsync(AdminAction.RevealAnswer);
+        var before = revealed.Teams.ToDictionary(t => t.Id, t => t.Score);
+
+        var admin = await f.Engine.TransitionAsync(AdminAction.ShowCorrectTables);
+        Assert.Equal(GamePhase.CorrectTables, admin.Game.Phase);
+        var only = Assert.Single(admin.Game.CorrectTables!);
+        Assert.Equal(new CorrectTableDto(7, "Vincitori", "Mario Rossi"), only);
+        Assert.Equal(before, admin.Teams.ToDictionary(t => t.Id, t => t.Score));   // punteggi invariati
+
+        // riconnessione del Display: stato e dati si recuperano con una nuova lettura
+        var display = await f.Engine.GetDisplayStateAsync();
+        Assert.Equal(GamePhase.CorrectTables, display.Phase);
+        Assert.Equal(only, Assert.Single(display.CorrectTables!));
+
+        // il telefono resta sulla schermata del risultato
+        var phone = await f.Engine.GetPlayerStateAsync(win.TeamId);
+        Assert.Equal(GamePhase.AnswerRevealed, phone.Phase);
+        Assert.True(phone.IsCorrect);
+
+        // si prosegue normalmente verso la classifica
+        var board = await f.Engine.TransitionAsync(AdminAction.ShowLeaderboard);
+        Assert.Equal(GamePhase.Leaderboard, board.Game.Phase);
+        Assert.Null(board.Game.CorrectTables);
+        Assert.Equal("Vincitori", board.Game.Leaderboard![0].Nickname);
+    }
+
+    [Fact]
+    public async Task CorrectTables_with_no_correct_answers_is_an_empty_list_and_next_question_still_works()
+    {
+        var f = await Fixture.CreateAsync();
+        var t = await f.Register("Gufi", 1);
+        await f.OpenFirstQuestion();
+        await f.Engine.SubmitAnswerAsync(t.TeamId, new(f.QuestionIds[0], 'A', "1"));
+        await f.Engine.TransitionAsync(AdminAction.RevealAnswer);
+
+        var admin = await f.Engine.TransitionAsync(AdminAction.ShowCorrectTables);
+        Assert.Empty(admin.Game.CorrectTables!);
+
+        var next = await f.Engine.TransitionAsync(AdminAction.NextQuestion);   // CorrectTables → Ready
+        Assert.Equal(GamePhase.Ready, next.Game.Phase);
+    }
 }

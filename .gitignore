@@ -7,3 +7,4 @@ media/
 *.user
 .vs/
 .vscode/
+*.patch

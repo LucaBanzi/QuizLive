@@ -7,8 +7,11 @@ public record OptionDto(char Label, string Text);
 public record QuestionDto(Guid Id, int Index, int Total, string Text, MediaType MediaType, string? MediaUrl, OptionDto[] Options);
 public record RevealDto(char CorrectLabel, string? Explanation, Dictionary<char, int> VotesByLabel);
 public record LeaderboardEntryDto(int Rank, Guid TeamId, string Nickname, int TableNumber, int Score, int CorrectCount, int LastQuestionPoints);
+// Fase CorrectTables: solo le tre informazioni mostrate sul Display, nessun punteggio né risposta.
+public record CorrectTableDto(int TableNumber, string Nickname, string SpokespersonName);
 public record GameStateDto(long Seq, GamePhase Phase, QuestionDto? Question, RevealDto? Reveal,
-    int AnsweredCount, int ActiveTeams, LeaderboardEntryDto[]? Leaderboard, string QuizName);
+    int AnsweredCount, int ActiveTeams, LeaderboardEntryDto[]? Leaderboard, string QuizName,
+    CorrectTableDto[]? CorrectTables = null);
 
 // Telefono: payload minimo (niente testi domanda né media)
 public record PlayerStateDto(long Seq, GamePhase Phase, Guid? QuestionId, int QuestionIndex, int TotalQuestions,

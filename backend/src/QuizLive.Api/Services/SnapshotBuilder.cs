@@ -80,7 +80,7 @@ public static class SnapshotBuilder
     public static AdminStateDto Admin(StateData d)
     {
         var phase = d.Session.Phase;
-        var answersVisible = phase is GamePhase.AnswersOpen or GamePhase.AnswersClosed or GamePhase.AnswerRevealed;
+        var answersVisible = phase is GamePhase.AnswersOpen or GamePhase.AnswersClosed or GamePhase.AnswerRevealed or GamePhase.CorrectTables;
         var teams = d.Teams.OrderBy(t => t.TableNumber).Select(t =>
         {
             var a = answersVisible ? d.CurrentAnswers.FirstOrDefault(x => x.TeamId == t.Id) : null;
@@ -94,7 +94,8 @@ public static class SnapshotBuilder
     public static PlayerStateDto Player(StateData d, Guid teamId)
     {
         var team = d.Teams.First(t => t.Id == teamId);
-        var phase = d.Session.Phase;
+        // Il telefono non conosce la fase CorrectTables (riguarda solo Display e regia): resta su "risposta mostrata".
+        var phase = d.Session.Phase == GamePhase.CorrectTables ? GamePhase.AnswerRevealed : d.Session.Phase;
         var active = d.Teams.Where(t => t.IsActive).ToList();
         var ranks = ScoreCalculator.Rank(active.Select(t => (t.Id, t.Nickname, d.ScoreOf(t.Id))));
         var rank = team.IsActive ? ranks.GetValueOrDefault(teamId) : 0;
@@ -135,11 +136,25 @@ public static class SnapshotBuilder
 
         // In Lobby la classifica serve al Display per mostrare l'elenco dei tavoli iscritti.
         var withBoard = admin || phase is GamePhase.Lobby or GamePhase.Leaderboard or GamePhase.Finished;
-        var counting = phase is GamePhase.AnswersOpen or GamePhase.AnswersClosed or GamePhase.AnswerRevealed;
+        var counting = phase is GamePhase.AnswersOpen or GamePhase.AnswersClosed or GamePhase.AnswerRevealed or GamePhase.CorrectTables;
         var answered = counting ? d.CurrentAnswers.Count(a => activeIds.Contains(a.TeamId)) : 0;
 
         return new GameStateDto(s.Seq, phase, showQuestion ? ToQuestion(d) : null, reveal,
-            answered, activeIds.Count, withBoard ? Leaderboard(d) : null, s.Name);
+            answered, activeIds.Count, withBoard ? Leaderboard(d) : null, s.Name, CorrectTables(d));
+    }
+
+    /// <summary>
+    /// Tavoli (attivi) la cui risposta alla domanda corrente è corretta, per numero crescente; solo in fase CorrectTables.
+    /// Derivato da risposte già valutate al reveal: non tocca punteggi né risposte. Ogni tavolo compare una volta sola.
+    /// </summary>
+    public static CorrectTableDto[]? CorrectTables(StateData d)
+    {
+        if (d.Session.Phase != GamePhase.CorrectTables) return null;
+        var correct = d.CurrentAnswers.Where(a => a.IsCorrect == true).Select(a => a.TeamId).ToHashSet();
+        return d.Teams.Where(t => t.IsActive && correct.Contains(t.Id))
+            .OrderBy(t => t.TableNumber).ThenBy(t => t.Nickname, StringComparer.OrdinalIgnoreCase)
+            .Select(t => new CorrectTableDto(t.TableNumber, t.Nickname, t.SpokespersonName))
+            .ToArray();
     }
 
     private static QuestionDto ToQuestion(StateData d)

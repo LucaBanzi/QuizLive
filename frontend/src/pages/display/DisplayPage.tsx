@@ -5,6 +5,7 @@ import type { GameStateDto, Label } from '../../api/types';
 import MediaView from '../../components/MediaView';
 import QrBlock from '../../components/QrBlock';
 import Leaderboard from '../../components/Leaderboard';
+import CorrectTablesView from '../../components/CorrectTablesView';
 import ConnectionBadge from '../../components/ConnectionBadge';
 import { SHAPE } from '../../components/AnswerButton';
 
@@ -51,6 +52,7 @@ function Scene({ game, answered, total, origin }: { game: GameStateDto; answered
     case 'AnswersOpen':
     case 'AnswersClosed':
     case 'AnswerRevealed': return <QuestionView game={game} answered={answered} total={total} />;
+    case 'CorrectTables': return <CorrectTablesView tables={game.correctTables ?? []} />;
     case 'Leaderboard': return <BoardView game={game} />;
     case 'Finished': return <FinalView game={game} />;
   }
@@ -161,7 +163,7 @@ function BoardView({ game }: { game: GameStateDto }) {
   return (
     <div className="absolute inset-0 flex flex-col p-[3.2em]">
       <h2 className="mb-[1em] text-[4.4em] font-extrabold tracking-tight text-chalk">Classifica</h2>
-      <Leaderboard entries={game.leaderboard ?? []} perColumn={10} />
+      <Leaderboard entries={game.leaderboard ?? []} top={5} />
     </div>
   );
 }

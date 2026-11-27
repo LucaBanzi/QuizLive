@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using QuizLive.Api.Domain;
+using QuizLive.Api.Dtos;
 using QuizLive.Api.Services;
 
 namespace QuizLive.Tests;
@@ -97,5 +98,100 @@ public class SnapshotBuilderTests
         var (d, _) = Make(GamePhase.Leaderboard, true);
         d.Teams[1].IsActive = false;
         Assert.Single(SnapshotBuilder.Leaderboard(d));
+    }
+
+    // ---------- fase CorrectTables ----------
+
+    [Fact]
+    public void CorrectTables_lists_only_correct_active_teams_with_three_fields()
+    {
+        var (d, _) = Make(GamePhase.CorrectTables, graded: true);        // Tavolo1 corretto, Tavolo2 sbagliato
+        d.Teams[0].SpokespersonName = "Mario Rossi";
+
+        var list = SnapshotBuilder.Display(d).CorrectTables!;
+        var only = Assert.Single(list);
+        Assert.Equal(new CorrectTableDto(1, "Tavolo1", "Mario Rossi"), only);
+
+        // nessun punteggio o risposta nel payload dei tavoli
+        var json = JsonSerializer.Serialize(list, Json);
+        Assert.DoesNotContain("score", json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("selectedLabel", json, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void CorrectTables_is_empty_when_nobody_is_correct_and_excludes_inactive_and_unanswered()
+    {
+        var (d, _) = Make(GamePhase.CorrectTables, graded: true);
+        d.CurrentAnswers[0].IsCorrect = false;
+        Assert.Empty(SnapshotBuilder.Display(d).CorrectTables!);
+
+        d.CurrentAnswers[0].IsCorrect = true;
+        d.Teams[0].IsActive = false;
+        Assert.Empty(SnapshotBuilder.Display(d).CorrectTables!);
+
+        d.Teams[0].IsActive = true;
+        d.CurrentAnswers.Clear();                                         // nessuna risposta
+        Assert.Empty(SnapshotBuilder.Display(d).CorrectTables!);
+    }
+
+    [Fact]
+    public void CorrectTables_are_sorted_by_table_number_and_each_team_appears_once()
+    {
+        var (d, _) = Make(GamePhase.CorrectTables, graded: true);
+        var q = d.Current!;
+        foreach (var (nick, table) in new[] { ("Z", 12), ("Y", 3), ("X", 30) })
+        {
+            var t = new Team { QuizSessionId = d.Session.Id, Nickname = nick, TableNumber = table, SpokespersonName = "Nome Cognome" };
+            d.Teams.Add(t);
+            d.CurrentAnswers.Add(new Answer { TeamId = t.Id, QuestionId = q.Id, SelectedLabel = 'C', IsCorrect = true, PointsAwarded = 100 });
+        }
+        d.CurrentAnswers[1].IsCorrect = true;                             // anche "Tavolo2" corretto: 5 tavoli
+
+        var numbers = SnapshotBuilder.Display(d).CorrectTables!.Select(t => t.TableNumber).ToArray();
+        Assert.Equal(new[] { 1, 2, 3, 12, 30 }, numbers);
+        Assert.Equal(numbers.Distinct().Count(), numbers.Length);
+    }
+
+    [Theory]
+    [InlineData(GamePhase.AnswerRevealed)]
+    [InlineData(GamePhase.Leaderboard)]
+    [InlineData(GamePhase.Lobby)]
+    public void CorrectTables_only_in_its_own_phase(GamePhase phase)
+        => Assert.Null(SnapshotBuilder.Display(Make(phase, true).Data).CorrectTables);
+
+    [Fact]
+    public void Display_in_CorrectTables_does_not_leak_correct_label_and_shows_no_question()
+    {
+        var (d, _) = Make(GamePhase.CorrectTables, graded: true);
+        var game = SnapshotBuilder.Display(d);
+        Assert.Equal(GamePhase.CorrectTables, game.Phase);
+        Assert.Null(game.Question);
+        Assert.Null(game.Reveal);
+        Assert.DoesNotContain("correctLabel", JsonSerializer.Serialize(game, Json), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Phone_state_is_identical_in_CorrectTables_and_AnswerRevealed()
+    {
+        var (d, teamId) = Make(GamePhase.AnswerRevealed, graded: true);
+        var revealed = SnapshotBuilder.Player(d, teamId);
+
+        d.Session.Phase = GamePhase.CorrectTables;
+        var tables = SnapshotBuilder.Player(d, teamId);
+
+        Assert.Equal(GamePhase.AnswerRevealed, tables.Phase);   // il telefono non vede mai la nuova fase
+        Assert.Equal(revealed, tables);                          // stesso risultato (corretta/sbagliata, punti, posizione)
+        Assert.True(tables.IsCorrect);
+        Assert.Equal('C', tables.CorrectLabel);
+    }
+
+    [Fact]
+    public void Admin_keeps_answer_count_and_selected_letters_in_CorrectTables()
+    {
+        var (d, _) = Make(GamePhase.CorrectTables, graded: true);
+        var admin = SnapshotBuilder.Admin(d);
+        Assert.Equal(2, admin.Game.AnsweredCount);
+        Assert.Equal('C', admin.Teams.First(t => t.TableNumber == 1).SelectedLabel);
+        Assert.Single(admin.Game.CorrectTables!);
     }
 }
