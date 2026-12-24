@@ -8,6 +8,7 @@ import Leaderboard from '../../components/Leaderboard';
 import CorrectTablesView from '../../components/CorrectTablesView';
 import ConnectionBadge from '../../components/ConnectionBadge';
 import { SHAPE } from '../../components/AnswerButton';
+import qrImg from '../../../img/QRMocDuBalpng.png';
 
 const OPT_BG: Record<Label, string> = { A: 'bg-ansA', B: 'bg-ansB', C: 'bg-ansC', D: 'bg-ansD' };
 
@@ -67,7 +68,7 @@ function LobbyView({ game, origin }: { game: GameStateDto; origin: string }) {
       <div className="flex w-[34%] flex-col justify-center">
         <h1 className="text-[5.2em] font-extrabold leading-[1.05] tracking-tight text-chalk">{game.quizName}</h1>
         <p className="mt-[1em] text-[2.2em] text-mute">Inquadra il QR code con il telefono e iscrivi il tuo tavolo</p>
-        <div className="mt-[1.6em] w-[17em]"><QrBlock url={origin} /></div>
+        <div className="mt-[1.6em] w-[17em]"><img src={qrImg} alt={`QR code per ${host}`} className="aspect-square w-full rounded-[6%] bg-white p-[5%] object-contain"/></div>
         <p className="mt-[0.8em] break-all text-[1.7em] text-paper">{host}</p>
       </div>
       <div className="flex min-w-0 flex-1 flex-col">
@@ -108,7 +109,7 @@ function QuestionView({ game, answered, total }: { game: GameStateDto; answered:
   const pct = total > 0 ? Math.min(100, (answered / total) * 100) : 0;
 
   const status =
-    game.phase === 'QuestionShown' ? 'Leggete la domanda'
+    game.phase === 'QuestionShown' ? ''
       : game.phase === 'AnswersOpen' ? 'Rispondete ora!'
         : game.phase === 'AnswersClosed' ? 'Risposte chiuse'
           : 'Risposta corretta';

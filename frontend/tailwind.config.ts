@@ -10,8 +10,10 @@ export default {
         line: '#2d3350',
         paper: '#f4f2ec',
         mute: '#9aa1bd',
-        chalk: '#ffd23f',      // accento: gesso giallo da lavagna
-        ok: '#2fbf71',
+       // chalk: '#ffd23f',      // accento: gesso giallo da lavagna
+        chalk: '#ff453fff',
+        giallo: '#ffd23f',
+       ok: '#2fbf71',
         bad: '#ef4a53',
         ansA: '#ef4a53',
         ansB: '#3d7bff',

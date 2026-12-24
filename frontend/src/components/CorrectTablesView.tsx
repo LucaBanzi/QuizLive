@@ -66,7 +66,7 @@ export default function CorrectTablesView({ tables }: Props) {
 
   return (
     <div className="absolute inset-0">
-      <h2 className="absolute left-[1em] top-[0.7] text-[4.2em] font-extrabold leading-none tracking-tight text-chalk">
+      <h2 className="absolute left-[1em] top-[1.0em] text-[4.2em] font-extrabold leading-none tracking-tight text-chalk">
         Hanno risposto correttamente
       </h2>
 
@@ -85,7 +85,7 @@ export default function CorrectTablesView({ tables }: Props) {
           {visible.map((t) => (
             <div key={`${t.tableNumber}:${t.nickname}`} className="flex min-w-0 items-center gap-[0.9em] overflow-hidden rounded-[0.8em] bg-panel px-[0.8em]">
               <div
-                className="flex shrink-0 items-center justify-center rounded-[0.5em] bg-chalk font-extrabold leading-none text-ink"
+                className="flex shrink-0 items-center justify-center rounded-[0.5em] bg-chalk font-extrabold leading-none text-paper"
                 style={{ width: `${h * 0.74}em`, height: `${h * 0.74}em`, fontSize: `${h * 0.4}em` }}
               >
                 {t.tableNumber}

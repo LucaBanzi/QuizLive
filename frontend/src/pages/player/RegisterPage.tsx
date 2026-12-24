@@ -36,7 +36,7 @@ export default function RegisterPage({ hub }: { hub: MutableRefObject<HubSession
     } finally { setSending(false); }
   }
 
-  const field = 'mt-1 w-full rounded-xl border-2 border-line bg-panel px-4 py-3 text-lg outline-none focus:border-chalk';
+  const field = 'mt-1 w-full rounded-xl border border-line bg-panel px-4 py-3 text-lg outline-none focus:border-giallo';
 
   return (
     <main className="mx-auto flex min-h-[100dvh] max-w-md flex-col justify-center px-6 py-8">
@@ -51,7 +51,7 @@ export default function RegisterPage({ hub }: { hub: MutableRefObject<HubSession
         <label className="block text-sm text-mute">Nome tavolo / Nickname
           <input className={field} value={nickname} maxLength={24} autoComplete="off" onChange={(e) => setNickname(e.target.value)} />
           {errors.nickname && (
-            <span className="mt-1 block text-sm text-bad">
+            <span className="mt-1 block text-sm">
               {errors.nickname}{' '}
               {errors.nickname.includes('in uso') && <Link to="/recover" className="underline">Riprendi un tavolo esistente</Link>}
             </span>
@@ -69,7 +69,7 @@ export default function RegisterPage({ hub }: { hub: MutableRefObject<HubSession
         {errors.form && <p className="text-sm text-bad" role="alert">{errors.form}</p>}
 
         <button type="submit" disabled={sending || status !== 'connected'}
-          className="w-full rounded-2xl bg-chalk py-4 text-xl font-extrabold text-ink disabled:opacity-50">
+          className="w-full rounded-2xl bg-giallo py-4 text-xl font-extrabold text-ink disabled:opacity-50">
           {status !== 'connected' ? 'Connessione…' : sending ? 'Un attimo…' : 'Entra'}
         </button>
       </form>
