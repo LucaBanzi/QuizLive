@@ -48,7 +48,7 @@ export default function RegisterPage({ hub }: { hub: MutableRefObject<HubSession
       {notice && <p className="mb-4 rounded-xl bg-panel p-3 text-sm text-chalk" role="alert">{notice}</p>}
 
       <form onSubmit={submit} className="space-y-4" noValidate>
-        <label className="block text-sm text-mute">Nome tavolo / Nickname
+        <label className="block text-sm text-mute">Nome squadra / Nickname
           <input className={field} value={nickname} maxLength={24} autoComplete="off" onChange={(e) => setNickname(e.target.value)} />
           {errors.nickname && (
             <span className="mt-1 block text-sm">
