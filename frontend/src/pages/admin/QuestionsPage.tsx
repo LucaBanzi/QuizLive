@@ -74,6 +74,30 @@ export default function QuestionsPage() {
     } catch (e) { fail(e); } finally { if (importRef.current) importRef.current.value = ''; }
   }
 
+  /** Scarica tutte le domande in un file .json con lo stesso formato dell'importazione (si può reimportare così com'è). */
+  async function exportJson() {
+    try {
+      const list = await api<QuestionAdminDto[]>('/api/admin/questions');   // dati freschi dal server, in ordine di gioco
+      if (list.length === 0) { setMsg({ ok: false, text: 'Non ci sono domande da esportare.' }); return; }
+      const data = list.map((q) => ({
+        text: q.text,
+        mediaType: q.mediaType,
+        mediaUrl: q.mediaUrl,
+        correctLabel: q.correctLabel,
+        explanation: q.explanation,
+        options: q.options.map((o) => ({ label: o.label, text: o.text })),
+      }));
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `domande-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      ok(`Esportate ${data.length} domande.`);
+    } catch (e) { fail(e); }
+  }
+
   async function resetQuiz() {
     if (!window.confirm('RESET SERATA: cancella tavoli, risposte e correzioni e torna alla Lobby. Continuare?')) return;
     const word = window.prompt('Conferma finale: scrivi RESET');
@@ -95,6 +119,7 @@ export default function QuestionsPage() {
         </select>
         <button className="rounded-lg border border-line px-3 py-2 text-sm" onClick={() => importRef.current?.click()}>Importa JSON</button>
         <input ref={importRef} type="file" accept="application/json,.json" hidden onChange={(e) => e.target.files?.[0] && void importFile(e.target.files[0])} />
+        <button className="rounded-lg border border-line px-3 py-2 text-sm" title="Scarica tutte le domande in JSON (stesso formato dell'importazione)" onClick={() => void exportJson()}>Esporta domande JSON</button>
         <button className="rounded-lg border border-line px-3 py-2 text-sm" onClick={() => void downloadFile('/api/admin/export/results.csv', 'risultati.csv').catch(fail)}>Esporta CSV</button>
         <button className="rounded-lg border border-bad/60 px-3 py-2 text-sm text-bad" onClick={() => void resetQuiz()}>Reset serata</button>
       </header>
