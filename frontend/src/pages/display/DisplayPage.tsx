@@ -9,6 +9,7 @@ import CorrectTablesView from '../../components/CorrectTablesView';
 import ConnectionBadge from '../../components/ConnectionBadge';
 import { SHAPE } from '../../components/AnswerButton';
 import qrImg from '../../../img/QRMocDuBalpng.png';
+import FinalRankingView from '../../components/FinalRankingView';
 
 const OPT_BG: Record<Label, string> = { A: 'bg-ansA', B: 'bg-ansB', C: 'bg-ansC', D: 'bg-ansD' };
 
@@ -170,29 +171,5 @@ function BoardView({ game }: { game: GameStateDto }) {
 }
 
 function FinalView({ game }: { game: GameStateDto }) {
-  const list = game.leaderboard ?? [];
-  const top = list.slice(0, 3);
-  // ordine podio: 2° - 1° - 3°
-  const podium = [top[1], top[0], top[2]].filter(Boolean);
-  const height: Record<number, string> = { 1: '19em', 2: '14em', 3: '10em' };
-  return (
-    <div className="absolute inset-0 flex flex-col p-[3em]">
-      <h2 className="text-center text-[4.2em] font-extrabold tracking-tight text-chalk">Classifica finale</h2>
-      <div className="mt-[1em] flex flex-1 items-end justify-center gap-[2em]">
-        {podium.map((e) => (
-          <div key={e.teamId} className="flex w-[22em] flex-col items-center">
-            <p className="max-w-full truncate text-[2.8em] font-extrabold">{e.nickname}</p>
-            <p className="mb-[0.4em] text-[2em] text-mute">{e.score} punti</p>
-            <div className="flex w-full items-start justify-center rounded-t-[0.8em] bg-panel pt-[0.6em] text-[5em] font-extrabold text-chalk"
-              style={{ height: height[Math.min(e.rank, 3)] }}>{e.rank}</div>
-          </div>
-        ))}
-      </div>
-      {list.length > 3 && (
-        <div className="mt-[1.6em] scale-[0.9] origin-top">
-          <Leaderboard entries={list} skip={3} perColumn={4} />
-        </div>
-      )}
-    </div>
-  );
+  return <FinalRankingView entries={game.leaderboard ?? []} />;
 }

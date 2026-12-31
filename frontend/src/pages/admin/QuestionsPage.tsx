@@ -10,11 +10,19 @@ const empty = (): QuestionEdit => ({
   options: LABELS.map((l) => ({ label: l, text: '' })),
 });
 
+// Serve a capire se la domanda aperta e' stata modificata rispetto a quella salvata (spiegazione vuota = nessuna spiegazione).
+const snapshot = (q: QuestionEdit) => JSON.stringify([
+  q.text, q.mediaType, q.mediaUrl ?? null, q.correctLabel, (q.explanation ?? '').trim(), q.options.map((o) => [o.label, o.text]),
+]);
+
 export default function QuestionsPage() {
   const [items, setItems] = useState<QuestionAdminDto[]>([]);
   const [form, setForm] = useState<(QuestionEdit & { id?: string }) | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [cardMsg, setCardMsg] = useState<{ ok: boolean; text: string } | null>(null);   // messaggi dentro la card di modifica
+  const [navBusy, setNavBusy] = useState(false);
+  const overlayRef = useRef<HTMLDivElement>(null);
   const dragFrom = useRef<number | null>(null);
   const importRef = useRef<HTMLInputElement>(null);
   const [importMode, setImportMode] = useState<'append' | 'replace'>('append');
@@ -23,22 +31,68 @@ export default function QuestionsPage() {
   useEffect(() => { void load(); }, []);
 
   const ok = (text: string) => setMsg({ ok: true, text });
-  const fail = (e: unknown) => {
+  const errText = (e: unknown) => {
     const code = (e as { code?: string })?.code;
     const known = code ? errMessage(code) : null;
-    const text = known && known !== 'Errore imprevisto.' ? known : code || (e as Error)?.message || 'Errore imprevisto.';
-    setMsg({ ok: false, text });
+    return known && known !== 'Errore imprevisto.' ? known : code || (e as Error)?.message || 'Errore imprevisto.';
   };
+  const fail = (e: unknown) => setMsg({ ok: false, text: errText(e) });
+
+  const openForm = (f: QuestionEdit & { id?: string }) => { setCardMsg(null); setForm(f); };
+  const closeForm = () => { setCardMsg(null); setForm(null); };
+
+  /** Salva la domanda sul server. Ritorna false (e mostra l'errore nella card) se non riesce. */
+  async function persist(f: QuestionEdit & { id?: string }): Promise<boolean> {
+    const body = { ...f, explanation: f.explanation?.trim() || null, id: undefined };
+    try {
+      if (f.id) await api(`/api/admin/questions/${f.id}`, { method: 'PUT', json: body });
+      else await api('/api/admin/questions', { json: body });
+      return true;
+    } catch (e) { setCardMsg({ ok: false, text: errText(e) }); return false; }
+  }
 
   async function save() {
     if (!form) return;
-    const body = { ...form, explanation: form.explanation?.trim() || null, id: undefined };
-    try {
-      if (form.id) await api(`/api/admin/questions/${form.id}`, { method: 'PUT', json: body });
-      else await api('/api/admin/questions', { json: body });
-      setForm(null); ok('Domanda salvata.'); await load();
-    } catch (e) { fail(e); }
+    if (await persist(form)) { closeForm(); ok('Domanda salvata.'); await load(); }
   }
+
+  /** Frecce della card: salva da sola se hai cambiato qualcosa, poi apre la domanda precedente (-1) o successiva (1), con giro continuo. */
+  async function go(dir: 1 | -1) {
+    if (!form?.id || items.length < 2 || navBusy || uploading) return;
+    const current = items.find((q) => q.id === form.id);
+    if (!current) return;
+    setNavBusy(true);
+    try {
+      let list = items;
+      let saved = false;
+      if (snapshot(form) !== snapshot(current)) {
+        if (!(await persist(form))) return;                       // errore: resti su questa domanda e vedi il motivo
+        list = await api<QuestionAdminDto[]>('/api/admin/questions');
+        setItems(list);
+        saved = true;
+      }
+      const at = list.findIndex((q) => q.id === form.id);
+      const next = list[(at + dir + list.length) % list.length];
+      setCardMsg(saved ? { ok: true, text: `Modifiche salvate sulla domanda ${at + 1}.` } : null);
+      setForm({ ...next });
+      overlayRef.current?.scrollTo({ top: 0 });
+    } catch (e) { setCardMsg({ ok: false, text: errText(e) }); }
+    finally { setNavBusy(false); }
+  }
+
+  // Scorciatoie: Alt + freccia sinistra/destra mentre la card e' aperta
+  const goRef = useRef(go);
+  goRef.current = go;
+  useEffect(() => {
+    if (!form?.id) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (!e.altKey || e.ctrlKey || e.metaKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+      e.preventDefault();                                           // evita che Alt + freccia sinistra faccia "indietro" nel browser
+      if (!e.repeat) void goRef.current(e.key === 'ArrowRight' ? 1 : -1);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [form?.id]);
 
   async function remove(q: QuestionAdminDto) {
     if (!window.confirm(`Eliminare la domanda "${q.text.slice(0, 40)}"?`)) return;
@@ -111,7 +165,7 @@ export default function QuestionsPage() {
     <main className="mx-auto max-w-4xl space-y-5 p-4">
       <header className="flex flex-wrap items-center gap-2">
         <h1 className="mr-auto text-2xl font-extrabold">Domande ({items.length})</h1>
-        <button className="rounded-lg bg-chalk px-3 py-2 font-bold text-ink" onClick={() => setForm(empty())}>+ Nuova domanda</button>
+        <button className="rounded-lg bg-chalk px-3 py-2 font-bold text-ink" onClick={() => openForm(empty())}>+ Nuova domanda</button>
         <select value={importMode} onChange={(e) => setImportMode(e.target.value as 'append' | 'replace')}
           className="rounded-lg border border-line bg-panel px-2 py-2 text-sm">
           <option value="append">Importa: accoda</option>
@@ -137,16 +191,32 @@ export default function QuestionsPage() {
               <p className="truncate font-semibold">{q.text}</p>
               <p className="text-xs text-mute">Corretta: {q.correctLabel}{q.mediaType !== 'None' && ` · ${q.mediaType}`}</p>
             </div>
-            <button className="rounded-lg border border-line px-3 py-1.5 text-sm" onClick={() => setForm({ ...q })}>Modifica</button>
+            <button className="rounded-lg border border-line px-3 py-1.5 text-sm" onClick={() => openForm({ ...q })}>Modifica</button>
             <button className="rounded-lg border border-line px-3 py-1.5 text-sm text-bad" onClick={() => void remove(q)}>Elimina</button>
           </li>
         ))}
       </ul>
 
       {form && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/70 p-4" role="dialog" aria-modal>
+        <div ref={overlayRef} className="fixed inset-0 z-50 overflow-y-auto bg-black/70 p-4" role="dialog" aria-modal>
+          {form.id && items.length > 1 && (['prev', 'next'] as const).map((side) => (
+            <button
+              key={side}
+              type="button"
+              disabled={navBusy || uploading}
+              aria-label={side === 'prev' ? 'Domanda precedente' : 'Domanda successiva'}
+              title={side === 'prev' ? 'Domanda precedente (Alt + ←)' : 'Domanda successiva (Alt + →)'}
+              onClick={() => void go(side === 'prev' ? -1 : 1)}
+              className="fixed top-1/2 z-[60] flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-line bg-panel text-3xl font-bold leading-none shadow-lg hover:bg-ink disabled:opacity-40 sm:h-14 sm:w-14 sm:text-4xl"
+              style={side === 'prev' ? { left: 'max(0.5rem, calc(50% - 25.5rem))' } : { right: 'max(0.5rem, calc(50% - 25.5rem))' }}
+            >{side === 'prev' ? '‹' : '›'}</button>
+          ))}
           <div className="mx-auto my-6 w-full max-w-2xl rounded-2xl border border-line bg-panel p-5">
-            <h2 className="text-lg font-bold">{form.id ? 'Modifica domanda' : 'Nuova domanda'}</h2>
+            <h2 className="flex items-baseline gap-3 text-lg font-bold">
+              {form.id ? 'Modifica domanda' : 'Nuova domanda'}
+              {form.id && <span className="ml-auto text-sm font-normal text-mute">Domanda {items.findIndex((q) => q.id === form.id) + 1} di {items.length}</span>}
+            </h2>
+            {cardMsg && <p role="status" className={`mt-3 rounded-lg border p-2 text-sm ${cardMsg.ok ? 'border-ok/50 bg-ok/10 text-ok' : 'border-bad/50 bg-bad/10 text-bad'}`}>{cardMsg.text}</p>}
 
             <label className="mt-4 block text-sm text-mute">Testo della domanda
               <textarea className={input} rows={3} maxLength={500} value={form.text} onChange={(e) => setForm({ ...form, text: e.target.value })} />
@@ -182,7 +252,7 @@ export default function QuestionsPage() {
             </div>
 
             <div className="mt-6 flex justify-end gap-2">
-              <button className="rounded-lg px-4 py-2 text-mute" onClick={() => setForm(null)}>Annulla</button>
+              <button className="rounded-lg px-4 py-2 text-mute" onClick={closeForm}>Annulla</button>
               <button className="rounded-lg bg-chalk px-4 py-2 font-bold text-ink" onClick={() => void save()}>Salva</button>
             </div>
           </div>
